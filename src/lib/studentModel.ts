@@ -3,6 +3,7 @@
  * Nenhuma função aqui acessa React, localStorage ou o tutor.
  */
 import { CONCEPTS, CONCEPT_ORDER, type Area, type ConceptCode, type Concept } from "@/data/concepts";
+import { MOTIVATION_BY_ID, type DailyMinutes, type StudentProfile } from "@/data/studentGoals";
 
 export type Scores = Record<ConceptCode, number>;
 
@@ -99,16 +100,23 @@ export function isUnlocked(concept: Concept, scores: Scores): boolean {
 /**
  * Próxima aula a ensinar:
  * entre as não dominadas e liberadas, a de menor nível no grafo;
- * desempate pela menor pontuação e depois pela ordem dos códigos.
+ * desempate pelas aulas prioritárias (objetivo do aluno), depois pela menor pontuação
+ * e depois pela ordem dos códigos.
  * Retorna null se não houver nenhuma candidata.
  */
-export function selectNextConcept(scores: Scores, concepts: Concept[] = CONCEPTS): ConceptCode | null {
+export function selectNextConcept(
+  scores: Scores,
+  concepts: Concept[] = CONCEPTS,
+  priority: ConceptCode[] = [],
+): ConceptCode | null {
   const order = (code: ConceptCode) => CONCEPT_ORDER.indexOf(code);
+  const prio = (code: ConceptCode) => (priority.includes(code) ? 0 : 1);
   const candidates = concepts
     .filter((c) => !isMastered(scores[c.code] ?? 0) && isUnlocked(c, scores))
     .sort(
       (a, b) =>
         a.level - b.level ||
+        prio(a.code) - prio(b.code) ||
         (scores[a.code] ?? 0) - (scores[b.code] ?? 0) ||
         order(a.code) - order(b.code),
     );
@@ -139,12 +147,28 @@ export function selectNextConceptForGoal(
   scores: Scores,
   goal: StudyGoal,
   concepts: Concept[] = CONCEPTS,
+  priority: ConceptCode[] = [],
 ): { code: ConceptCode | null; fallback: boolean } {
   const areas = GOAL_AREAS[goal];
-  if (!areas) return { code: selectNextConcept(scores, concepts), fallback: false };
-  const inArea = selectNextConcept(scores, concepts.filter((c) => areas.includes(c.area)));
+  if (!areas) return { code: selectNextConcept(scores, concepts, priority), fallback: false };
+  const inArea = selectNextConcept(scores, concepts.filter((c) => areas.includes(c.area)), priority);
   if (inArea) return { code: inArea, fallback: false };
-  return { code: selectNextConcept(scores, concepts), fallback: true };
+  return { code: selectNextConcept(scores, concepts, priority), fallback: true };
+}
+
+/** Aulas prioritárias para o objetivo do aluno (nenhuma se ele ainda não respondeu). */
+export function priorityConcepts(profile: StudentProfile | null): ConceptCode[] {
+  return profile ? MOTIVATION_BY_ID[profile.motivation].concepts : [];
+}
+
+/**
+ * «Meta do dia» sugerida pelo nível que o aluno quer atingir.
+ * Quem quer A2 mas ainda não liberou nenhuma aula A2 recebe a sugestão A1.
+ */
+export function suggestedStudyGoal(profile: StudentProfile | null, scores: Scores, concepts: Concept[] = CONCEPTS): StudyGoal {
+  if (!profile) return "auto";
+  if (profile.target === "a2" && !concepts.some((c) => c.area === "A2" && isUnlocked(c, scores))) return "a1";
+  return profile.target;
 }
 
 /** Resultado de uma resposta na verificação. */
@@ -175,8 +199,15 @@ export function lessonLearned(outcomes: QuestionOutcome[]): boolean {
   return outcomes.length > 0 && outcomes.every((o) => o !== "errou");
 }
 
-/** Meta diária de pontos. */
+/** Meta diária de pontos padrão (aluno que ainda não disse quanto tempo tem). */
 export const DAILY_POINTS_GOAL = 20;
+
+/** Pontos por dia para cada tempo disponível (uma aula completa vale até 45). */
+export const DAILY_POINTS_BY_MINUTES: Record<DailyMinutes, number> = { 5: 10, 10: 20, 20: 40 };
+
+export function dailyPointsGoal(profile: StudentProfile | null): number {
+  return profile ? DAILY_POINTS_BY_MINUTES[profile.minutesPerDay] : DAILY_POINTS_GOAL;
+}
 
 /** Moedas da sessão: floor(pontos ganhos / 5) + 1 moeda a cada 10 min de foco (máx. 3). */
 export function computeSessionCoins(scoreGained: number, activeMs: number): {

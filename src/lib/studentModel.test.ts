@@ -3,15 +3,20 @@ import { describe, expect, it } from "vitest";
 import {
   applyScoreEvent,
   computeSessionCoins,
+  dailyPointsGoal,
+  DAILY_POINTS_GOAL,
   eventForAnswer,
   getLevel,
   initialScores,
   lessonLearned,
+  priorityConcepts,
   scoresFromDiagnostic,
   selectNextConcept,
   selectNextConceptForGoal,
+  suggestedStudyGoal,
   updateConceptScore,
 } from "./studentModel";
+import type { StudentProfile } from "@/data/studentGoals";
 
 describe("regras de pontuação", () => {
   it("acerto no diagnóstico vale +25 e erro vale 0", () => {
@@ -73,6 +78,38 @@ describe("seleção da próxima aula", () => {
   it("meta A2 escolhe dentro do A2 quando possível", () => {
     const s = { ...initialScores(), "A1.1": 80, "A1.2": 80, "A1.3": 80, "A1.4": 80, "A1.5": 80 };
     expect(selectNextConceptForGoal(s, "a2")).toEqual({ code: "A2.1", fallback: false });
+  });
+});
+
+describe("objetivos do aluno", () => {
+  const viagem: StudentProfile = { motivation: "viagem", minutesPerDay: 10, target: "a2" };
+  const pessoas: StudentProfile = { motivation: "pessoas", minutesPerDay: 20, target: "a1" };
+
+  it("no mesmo nível do grafo, a aula do objetivo vem primeiro", () => {
+    const s = { ...initialScores(), "A1.1": 80 };
+    // sem objetivo: A1.2 (empate de pontuação, menor código); amigos/família: A1.3 (a família)
+    expect(selectNextConcept(s)).toBe("A1.2");
+    expect(selectNextConcept(s, undefined, priorityConcepts(pessoas))).toBe("A1.3");
+    expect(selectNextConceptForGoal(s, "a1", undefined, priorityConcepts(pessoas))).toEqual({ code: "A1.3", fallback: false });
+  });
+  it("o objetivo não pula pré-requisitos nem níveis do grafo", () => {
+    // viagem prioriza a cafeteria (A1.4), mas ela depende de A1.2
+    const s = { ...initialScores(), "A1.1": 80 };
+    expect(selectNextConcept(s, undefined, priorityConcepts(viagem))).toBe("A1.2");
+    expect(priorityConcepts(null)).toEqual([]);
+  });
+  it("meta diária de pontos acompanha o tempo por dia", () => {
+    expect(dailyPointsGoal(null)).toBe(DAILY_POINTS_GOAL);
+    expect(dailyPointsGoal({ ...viagem, minutesPerDay: 5 })).toBe(10);
+    expect(dailyPointsGoal(viagem)).toBe(20);
+    expect(dailyPointsGoal(pessoas)).toBe(40);
+  });
+  it("meta do dia sugerida: o nível desejado, ou A1 enquanto o A2 não estiver liberado", () => {
+    expect(suggestedStudyGoal(null, initialScores())).toBe("auto");
+    expect(suggestedStudyGoal(pessoas, initialScores())).toBe("a1");
+    expect(suggestedStudyGoal(viagem, initialScores())).toBe("a1");
+    const s = { ...initialScores(), "A1.1": 80, "A1.2": 80, "A1.4": 60 };
+    expect(suggestedStudyGoal(viagem, s)).toBe("a2");
   });
 });
 

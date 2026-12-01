@@ -1,5 +1,6 @@
 /**
- * Diagnóstico inicial: 10 perguntas de múltipla escolha, uma por tela,
+ * Formulário inicial: os objetivos do aluno (motivação, tempo por dia e nível desejado),
+ * depois o diagnóstico (perguntas de múltipla escolha, uma por tela)
  * e no fim um resumo com a pontuação inicial de cada conceito.
  */
 import { ArrowRight, Check, Sparkles } from "lucide-react";
@@ -9,15 +10,24 @@ import { Button } from "@/components/ui/button";
 import { APP_NAME } from "@/config/app";
 import { CONCEPTS, CONCEPT_BY_CODE } from "@/data/concepts";
 import { DIAGNOSTIC_QUESTIONS } from "@/data/diagnostic";
+import {
+  DAILY_MINUTES_OPTIONS,
+  MOTIVATION_BY_ID,
+  MOTIVATIONS,
+  TARGET_OPTIONS,
+  type StudentProfile,
+} from "@/data/studentGoals";
 import { cn } from "@/lib/utils";
-import { scoresFromDiagnostic } from "@/lib/studentModel";
+import { dailyPointsGoal, scoresFromDiagnostic } from "@/lib/studentModel";
 import { useAppState, type DiagnosticResult } from "@/state/AppState";
 import { BrandMark } from "./AppShell";
 import { LevelPill, ScoreBar } from "./LevelIcon";
 
 export function Diagnostic() {
-  const { completeDiagnostic } = useAppState();
-  const [step, setStep] = useState<"intro" | "quiz" | "summary">("intro");
+  const { data, completeDiagnostic } = useAppState();
+  const [step, setStep] = useState<"intro" | "goals" | "quiz" | "summary">("intro");
+  // Ao refazer o diagnóstico, as respostas anteriores já vêm marcadas.
+  const [profile, setProfile] = useState<Partial<StudentProfile>>(data.profile ?? {});
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [results, setResults] = useState<DiagnosticResult[]>([]);
@@ -48,14 +58,16 @@ export function Diagnostic() {
             </span>
             <h1 className="mt-4 text-3xl font-extrabold sm:text-4xl">¡Bienvenido! Vamos ver o que você já sabe.</h1>
             <p className="mt-3 text-muted-foreground">
-              São {total} perguntas rápidas de espanhol (nível A1 e A2). Não vale nota e tudo bem não saber: o {APP_NAME} usa
-              suas respostas para escolher por qual aula você começa.
+              Primeiro, 3 perguntas sobre os seus objetivos. Depois, {total} perguntas rápidas de espanhol (nível A1 e A2).
+              Não vale nota e tudo bem não saber: o {APP_NAME} usa suas respostas para escolher por qual aula você começa.
             </p>
-            <Button variant="hero" size="xl" className="mt-6 w-full sm:w-auto" onClick={() => setStep("quiz")}>
-              Começar diagnóstico <ArrowRight />
+            <Button variant="hero" size="xl" className="mt-6 w-full sm:w-auto" onClick={() => setStep("goals")}>
+              Começar <ArrowRight />
             </Button>
           </section>
         )}
+
+        {step === "goals" && <Goals profile={profile} onChange={setProfile} onNext={() => setStep("quiz")} />}
 
         {step === "quiz" && (
           <section key={index} className="surface-card animate-bubble-in p-6 sm:p-8">
@@ -110,13 +122,98 @@ export function Diagnostic() {
           </section>
         )}
 
-        {step === "summary" && <Summary results={results} onStart={() => completeDiagnostic(results)} />}
+        {step === "summary" && isComplete(profile) && (
+          <Summary results={results} profile={profile} onStart={() => completeDiagnostic(results, profile)} />
+        )}
       </div>
     </div>
   );
 }
 
-function Summary({ results, onStart }: { results: DiagnosticResult[]; onStart: () => void }) {
+function isComplete(p: Partial<StudentProfile>): p is StudentProfile {
+  return Boolean(p.motivation && p.minutesPerDay && p.target);
+}
+
+function Goals({
+  profile,
+  onChange,
+  onNext,
+}: {
+  profile: Partial<StudentProfile>;
+  onChange: (p: Partial<StudentProfile>) => void;
+  onNext: () => void;
+}) {
+  return (
+    <section className="surface-card animate-bubble-in p-6 sm:p-8">
+      <h1 className="text-2xl font-extrabold sm:text-3xl">Seus objetivos</h1>
+      <p className="mt-2 text-muted-foreground">Com isso a gente escolhe a ordem das aulas e a sua meta do dia. Dá para refazer depois.</p>
+
+      <GoalQuestion
+        title="Por que você quer aprender espanhol?"
+        options={MOTIVATIONS.map((m) => ({ value: m.id, label: m.label, description: m.description }))}
+        value={profile.motivation}
+        onSelect={(motivation) => onChange({ ...profile, motivation })}
+      />
+      <GoalQuestion
+        title="Quanto tempo você tem por dia?"
+        options={DAILY_MINUTES_OPTIONS.map((o) => ({ value: o.minutes, label: o.label, description: o.description }))}
+        value={profile.minutesPerDay}
+        onSelect={(minutesPerDay) => onChange({ ...profile, minutesPerDay })}
+      />
+      <GoalQuestion
+        title="Aonde você quer chegar?"
+        options={TARGET_OPTIONS.map((o) => ({ value: o.id, label: o.label, description: o.description }))}
+        value={profile.target}
+        onSelect={(target) => onChange({ ...profile, target })}
+      />
+
+      <Button variant="hero" size="xl" className="mt-8 w-full" disabled={!isComplete(profile)} onClick={onNext}>
+        Continuar para o diagnóstico <ArrowRight />
+      </Button>
+    </section>
+  );
+}
+
+function GoalQuestion<T extends string | number>({
+  title,
+  options,
+  value,
+  onSelect,
+}: {
+  title: string;
+  options: { value: T; label: string; description: string }[];
+  value: T | undefined;
+  onSelect: (value: T) => void;
+}) {
+  return (
+    <fieldset className="mt-6">
+      <legend className="text-base font-bold">{title}</legend>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={title}>
+        {options.map((opt) => {
+          const active = value === opt.value;
+          return (
+            <Button
+              variant="outline"
+              key={opt.value}
+              role="radio"
+              aria-checked={active}
+              onClick={() => onSelect(opt.value)}
+              className={cn(
+                "h-auto whitespace-normal flex flex-col items-start gap-0.5 rounded-2xl border-2 px-4 py-3 text-left transition-all",
+                active ? "border-primary bg-primary-soft shadow-soft" : "border-border bg-card hover:border-primary/40",
+              )}
+            >
+              <span className="text-base font-semibold">{opt.label}</span>
+              <span className="text-xs font-normal text-muted-foreground">{opt.description}</span>
+            </Button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+function Summary({ results, profile, onStart }: { results: DiagnosticResult[]; profile: StudentProfile; onStart: () => void }) {
   const scores = scoresFromDiagnostic(results);
   const correct = results.filter((r) => r.correct).length;
   return (
@@ -125,6 +222,10 @@ function Summary({ results, onStart }: { results: DiagnosticResult[]; onStart: (
       <p className="mt-2 text-muted-foreground">
         Você acertou <strong className="text-foreground">{correct} de {results.length}</strong>. Cada acerto vale 25 pontos
         na aula correspondente.
+      </p>
+      <p className="mt-2 text-muted-foreground">
+        Objetivo: <strong className="text-foreground">{MOTIVATION_BY_ID[profile.motivation].label}</strong> · meta do dia de{" "}
+        <strong className="text-foreground">{dailyPointsGoal(profile)} pontos</strong> ({profile.minutesPerDay} min).
       </p>
       <ul className="mt-6 flex flex-col gap-3">
         {CONCEPTS.map((c) => {

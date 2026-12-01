@@ -13,6 +13,7 @@
  * Escada de dicas: lembrete da regra → sugestão → trecho do vídeo → resposta destacada.
  */
 import type { Concept } from "@/data/concepts";
+import { MOTIVATION_BY_ID, type StudentProfile } from "@/data/studentGoals";
 import { lookupWord, normalizeWord } from "@/data/dictionary";
 import { CAST, type CheckItem, type CheckQuestion, type VideoLesson, type VideoLine } from "@/data/videos";
 import { isMastered } from "@/lib/studentModel";
@@ -101,9 +102,11 @@ export function getFeedback(correct: boolean, correctText: string, score: number
 }
 
 /** Mensagem de abertura da aula. */
-export function getLessonIntro(concept: Concept, lesson: VideoLesson, replay: boolean): string {
+export function getLessonIntro(concept: Concept, lesson: VideoLesson, replay: boolean, profile: StudentProfile | null = null): string {
   if (replay) return `Vamos reforçar «${concept.name}». Você pode rever o vídeo ou ir direto para a verificação.`;
-  return `Aula ${concept.code}: ${lesson.goalPt} Assista ao vídeo — toque em qualquer palavra da legenda para ver o que ela significa.`;
+  const motivation = profile ? MOTIVATION_BY_ID[profile.motivation] : null;
+  const forGoal = motivation?.concepts.includes(concept.code) ? ` Esta aula combina com o seu objetivo: ${motivation.purposePt}.` : "";
+  return `Aula ${concept.code}: ${lesson.goalPt}${forGoal} Assista ao vídeo — toque em qualquer palavra da legenda para ver o que ela significa.`;
 }
 
 /** Mensagem quando o aluno termina o vídeo e começa a verificação. */

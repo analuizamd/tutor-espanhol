@@ -7,7 +7,7 @@ import { ConceptGraph, GRAPH_WIDTH } from "@/components/progress/ConceptGraph";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { APP_NAME } from "@/config/app";
 import { CONCEPTS, CONCEPT_BY_CODE, AREA_LABEL, type Area, type ConceptCode } from "@/data/concepts";
-import { getLevel, isUnlocked, PREREQ_THRESHOLD, selectNextConcept } from "@/lib/studentModel";
+import { getLevel, isUnlocked, PREREQ_THRESHOLD, priorityConcepts, selectNextConcept } from "@/lib/studentModel";
 import { Button } from "@/components/ui/button";
 import { LESSON_BY_CONCEPT } from "@/data/videos";
 import { useAppState } from "@/state/AppState";
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/progresso")({
 function ProgressPage() {
   const { data } = useAppState();
   const [selected, setSelected] = useState<ConceptCode | null>(null);
-  const next = selectNextConcept(data.scores);
+  const next = selectNextConcept(data.scores, undefined, priorityConcepts(data.profile));
   const counts = { basico: 0, medio: 0, avancado: 0 };
   CONCEPTS.forEach((c) => counts[getLevel(data.scores[c.code])]++);
 

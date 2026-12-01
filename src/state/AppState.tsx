@@ -8,6 +8,7 @@ import { STORAGE_KEY, SESSION_STORAGE_KEY } from "@/config/app";
 import type { ConceptCode } from "@/data/concepts";
 import { ROOM_SLOTS, type Placements } from "@/data/room";
 import { SHOP_BY_ID } from "@/data/shop";
+import type { StudentProfile } from "@/data/studentGoals";
 import { clampScore, initialScores, scoresFromDiagnostic, type Scores } from "@/lib/studentModel";
 import { dayKey, weekKey } from "@/lib/stats";
 
@@ -19,6 +20,8 @@ export interface DiagnosticResult {
 export interface AppData {
   diagnosticDone: boolean;
   diagnosticResults: DiagnosticResult[];
+  /** Objetivos respondidos no formulário inicial (null para quem entrou antes dessa pergunta). */
+  profile: StudentProfile | null;
   scores: Scores;
   coins: number;
   owned: string[];
@@ -35,6 +38,7 @@ export function defaultAppData(): AppData {
   return {
     diagnosticDone: false,
     diagnosticResults: [],
+    profile: null,
     scores: initialScores(),
     coins: 0,
     owned: [],
@@ -49,7 +53,7 @@ export function defaultAppData(): AppData {
 interface AppStateValue {
   data: AppData;
   hydrated: boolean;
-  completeDiagnostic: (results: DiagnosticResult[]) => void;
+  completeDiagnostic: (results: DiagnosticResult[], profile: StudentProfile) => void;
   setScores: (scores: Scores) => void;
   setScore: (code: ConceptCode, value: number) => void;
   addCoins: (amount: number) => void;
@@ -86,8 +90,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (hydrated) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   }, [data, hydrated]);
 
-  const completeDiagnostic = useCallback((results: DiagnosticResult[]) => {
-    setData((d) => ({ ...d, diagnosticDone: true, diagnosticResults: results, scores: scoresFromDiagnostic(results) }));
+  const completeDiagnostic = useCallback((results: DiagnosticResult[], profile: StudentProfile) => {
+    setData((d) => ({ ...d, diagnosticDone: true, diagnosticResults: results, profile, scores: scoresFromDiagnostic(results) }));
   }, []);
 
   const setScores = useCallback((scores: Scores) => setData((d) => ({ ...d, scores })), []);

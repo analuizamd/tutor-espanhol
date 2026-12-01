@@ -18,6 +18,7 @@ import {
   computeSessionCoins,
   eventForAnswer,
   GOAL_AREAS,
+  priorityConcepts,
   selectNextConceptForGoal,
   updateConceptScore,
   type AnswerResult,
@@ -221,7 +222,7 @@ export function StudySessionProvider({ children }: { children: ReactNode }) {
   /** Monta uma aula nova para a pontuação/meta atuais (ou para uma aula escolhida). */
   function buildRun(goal: StudyGoal, forced?: ConceptCode) {
     videoPlaying.current = false;
-    const pick = forced ? { code: forced, fallback: false } : selectNextConceptForGoal(data.scores, goal);
+    const pick = forced ? { code: forced, fallback: false } : selectNextConceptForGoal(data.scores, goal, undefined, priorityConcepts(data.profile));
     const code = pick.code ?? lowestScoreConcept(data.scores, goal);
     const concept = CONCEPT_BY_CODE[code];
     const l = LESSON_BY_CONCEPT[code];
@@ -232,7 +233,7 @@ export function StudySessionProvider({ children }: { children: ReactNode }) {
       lastPick: null, lastCorrect: null, outcomes: [], gained: 0,
     };
     lastActivityAt.current = Date.now();
-    return { lessonRun, notice: pick.fallback ? FALLBACK_NOTICE : null, intro: bubble("info", getLessonIntro(concept, l, runs > 0)) };
+    return { lessonRun, notice: pick.fallback ? FALLBACK_NOTICE : null, intro: bubble("info", getLessonIntro(concept, l, runs > 0, data.profile)) };
   }
 
   function applyEvent(code: ConceptCode, result: AnswerResult, afterHelp: boolean) {

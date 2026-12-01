@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CONCEPT_BY_CODE, CONCEPTS } from "@/data/concepts";
 import { normalizeWord, lookupWord } from "@/data/dictionary";
 import { CAST, LESSON_BY_CONCEPT, VIDEO_LESSONS } from "@/data/videos";
-import { getExplanation, getFeedback, getHint, getTeaching, translateWord } from "./tutorService";
+import { getExplanation, getFeedback, getHint, getLessonIntro, getTeaching, translateWord } from "./tutorService";
 
 const lesson = VIDEO_LESSONS[0]!;
 const question = lesson.questions[0]!;
@@ -22,6 +22,13 @@ describe("tutor simulado", () => {
     const t = getTeaching(question, lesson, "Lucía");
     expect(t.line?.es).toBe(lesson.lines[question.lineIndex]!.es);
     expect(t.intro).toContain("Lucía");
+  });
+  it("abertura da aula cita o objetivo do aluno só quando a aula combina com ele", () => {
+    const cafe = CONCEPT_BY_CODE["A1.4"];
+    const viagem = { motivation: "viagem", minutesPerDay: 10, target: "a1" } as const;
+    expect(getLessonIntro(cafe, LESSON_BY_CONCEPT["A1.4"], false, viagem)).toContain("se virar bem na viagem");
+    expect(getLessonIntro(concept, lesson, false, viagem)).not.toContain("objetivo");
+    expect(getLessonIntro(cafe, LESSON_BY_CONCEPT["A1.4"], false)).not.toContain("objetivo");
   });
   it("feedback sempre mostra a forma correta quando a re-verificação falha", () => {
     expect(getFeedback(false, "Diego", 10, "retry").text).toContain("Diego");
